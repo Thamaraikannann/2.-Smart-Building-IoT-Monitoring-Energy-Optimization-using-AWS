@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Building IoT Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            color: #2c3e50;
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header p {
+            color: #7f8c8d;
+            font-size: 1.2em;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .status-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border-left: 5px solid;
+        }
+        
+        .status-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+        }
+        
+        .status-card.temperature {
+            border-left-color: #e74c3c;
+        }
+        
+        .status-card.co2 {
+            border-left-color: #f39c12;
+        }
+        
+        .status-card.light {
+            border-left-color: #f1c40f;
+        }
+        
+        .status-card.alerts {
+            border-left-color: #e67e22;
+        }
+        
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .card-icon {
+            font-size: 2em;
+            margin-right: 15px;
+        }
+        
+        .card-title {
+            font-size: 1.1em;
+            color: #2c3e50;
+            font-weight: 600;
+        }
+        
+        .card-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .card-unit {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        
+        .alert-status {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .alert-normal {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+        
+        .alert-warning {
+            background: #ffeaa7;
+            color: #e17055;
+        }
+        
+        .alert-critical {
+            background: #fab1a0;
+            color: #e74c3c;
+        }
+        
+        .charts-section {
+            margin-bottom: 40px;
+        }
+        
+        .section-title {
+            font-size: 1.8em;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: transform 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .refresh-time {
+            color: #7f8c8d;
+            font-size: 0.9em;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .device-info {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        
+        .device-name {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .device-status {
+            display: inline-block;
+            padding: 5px 15px;
+            background: #d5f4e6;
+            color: #27ae60;
+            border-radius: 15px;
+            font-size: 0.9em;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .live-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #27ae60;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>🏢 Smart Building Dashboard</h1>
+            <p>Real-time IoT Sensor Monitoring System</p>
+        </div>
+        
+        <div class="device-info">
+            <div class="device-name">
+                <span class="live-indicator"></span>
+                Device: temperature-sensor-01
+            </div>
+            <span class="device-status">🟢 ACTIVE</span>
+        </div>
+        
+        <div class="status-grid">
+            <div class="status-card temperature">
+                <div class="card-header">
+                    <div class="card-icon">🌡️</div>
+                    <div class="card-title">Temperature</div>
+                </div>
+                <div class="card-value" id="temperature">--</div>
+                <div class="card-unit">°C</div>
+                <div class="alert-status alert-normal" id="temp-status">NORMAL</div>
+            </div>
+            
+            <div class="status-card co2">
+                <div class="card-header">
+                    <div class="card-icon">💨</div>
+                    <div class="card-title">CO2 Level</div>
+                </div>
+                <div class="card-value" id="co2">--</div>
+                <div class="card-unit">ppm</div>
+                <div class="alert-status alert-normal" id="co2-status">NORMAL</div>
+            </div>
+            
+            <div class="status-card light">
+                <div class="card-header">
+                    <div class="card-icon">💡</div>
+                    <div class="card-title">Light Usage</div>
+                </div>
+                <div class="card-value" id="light">--</div>
+                <div class="card-unit">%</div>
+                <div class="alert-status alert-normal" id="light-status">NORMAL</div>
+            </div>
+            
+            <div class="status-card alerts">
+                <div class="card-header">
+                    <div class="card-icon">🚨</div>
+                    <div class="card-title">Active Alerts</div>
+                </div>
+                <div class="card-value" id="alert-count">0</div>
+                <div class="card-unit">alerts</div>
+                <div class="alert-status alert-normal" id="alert-status">ALL CLEAR</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn" onclick="refreshData()">🔄 Refresh Data</button>
+            <button class="btn" onclick="sendTestData()">📊 Send Test Data</button>
+        </div>
+        
+        <div class="charts-section">
+            <h2 class="section-title">📈 Real-time Trends</h2>
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="co2Chart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="refresh-time" id="refresh-time">
+            Last updated: Never
+        </div>
+    </div>
+
+    <script>
+        // Sample data - Replace with actual AWS API calls
+        let sensorData = {
+            temperature: 25.5,
+            co2Level: 800,
+            lightUsage: 45,
+            alerts: []
+        };
+
+        let temperatureHistory = [];
+        let co2History = [];
+        let timeLabels = [];
+
+        // Initialize charts
+        let temperatureChart, co2Chart;
+
+        function initCharts() {
+            // Temperature Chart
+            const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+            temperatureChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Temperature (°C)',
+                        data: temperatureHistory,
+                        borderColor: '#e74c3c',
+                        backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Temperature Trend'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 15,
+                            max: 40
+                        }
+                    }
+                }
+            });
+
+            // CO2 Chart
+            const co2Ctx = document.getElementById('co2Chart').getContext('2d');
+            co2Chart = new Chart(co2Ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'CO2 Level (ppm)',
+                        data: co2History,
+                        borderColor: '#f39c12',
+                        backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'CO2 Level Trend'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 400,
+                            max: 1200
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateDisplay() {
+            // Update values
+            document.getElementById('temperature').textContent = sensorData.temperature;
+            document.getElementById('co2').textContent = sensorData.co2Level;
+            document.getElementById('light').textContent = sensorData.lightUsage;
+            document.getElementById('alert-count').textContent = sensorData.alerts.length;
+
+            // Update status indicators
+            updateTemperatureStatus(sensorData.temperature);
+            updateCO2Status(sensorData.co2Level);
+            updateLightStatus(sensorData.lightUsage);
+            updateAlertStatus(sensorData.alerts);
+
+            // Update timestamp
+            document.getElementById('refresh-time').textContent = 
+                `Last updated: ${new Date().toLocaleString()}`;
+        }
+
+        function updateTemperatureStatus(temp) {
+            const statusElement = document.getElementById('temp-status');
+            if (temp > 30) {
+                statusElement.textContent = 'HIGH';
+                statusElement.className = 'alert-status alert-critical';
+            } else if (temp > 25) {
+                statusElement.textContent = 'WARM';
+                statusElement.className = 'alert-status alert-warning';
+            } else {
+                statusElement.textContent = 'NORMAL';
+                statusElement.className = 'alert-status alert-normal';
+            }
+        }
+
+        function updateCO2Status(co2) {
+            const statusElement = document.getElementById('co2-status');
+            if (co2 > 1000) {
+                statusElement.textContent = 'HIGH';
+                statusElement.className = 'alert-status alert-critical';
+            } else if (co2 > 800) {
+                statusElement.textContent = 'ELEVATED';
+                statusElement.className = 'alert-status alert-warning';
+            } else {
+                statusElement.textContent = 'NORMAL';
+                statusElement.className = 'alert-status alert-normal';
+            }
+        }
+
+        function updateLightStatus(light) {
+            const statusElement = document.getElementById('light-status');
+            if (light > 80) {
+                statusElement.textContent = 'HIGH';
+                statusElement.className = 'alert-status alert-warning';
+            } else {
+                statusElement.textContent = 'NORMAL';
+                statusElement.className = 'alert-status alert-normal';
+            }
+        }
+
+        function updateAlertStatus(alerts) {
+            const statusElement = document.getElementById('alert-status');
+            if (alerts.length > 0) {
+                statusElement.textContent = 'ALERTS ACTIVE';
+                statusElement.className = 'alert-status alert-critical';
+            } else {
+                statusElement.textContent = 'ALL CLEAR';
+                statusElement.className = 'alert-status alert-normal';
+            }
+        }
+
+        function addDataToCharts(temp, co2) {
+            const now = new Date().toLocaleTimeString();
+            
+            temperatureHistory.push(temp);
+            co2History.push(co2);
+            timeLabels.push(now);
+
+            // Keep only last 20 data points
+            if (temperatureHistory.length > 20) {
+                temperatureHistory.shift();
+                co2History.shift();
+                timeLabels.shift();
+            }
+
+            temperatureChart.update();
+            co2Chart.update();
+        }
+
+        function refreshData() {
+            // In real implementation, this would fetch from your AWS API Gateway
+            // For demo, simulate new data
+            sensorData.temperature = (20 + Math.random() * 15).toFixed(1);
+            sensorData.co2Level = Math.floor(600 + Math.random() * 500);
+            sensorData.lightUsage = Math.floor(Math.random() * 100);
+            
+            // Check for alerts
+            sensorData.alerts = [];
+            if (sensorData.temperature > 30) {
+                sensorData.alerts.push('High Temperature');
+            }
+            if (sensorData.co2Level > 1000) {
+                sensorData.alerts.push('High CO2');
+            }
+
+            updateDisplay();
+            addDataToCharts(parseFloat(sensorData.temperature), sensorData.co2Level);
+        }
+
+        function sendTestData() {
+            // Simulate sending test data to IoT Core
+            alert('📤 Test data sent to IoT Core!\n\nThis would trigger:\n• Lambda function execution\n• DynamoDB storage\n• SNS email notification');
+            
+            // Simulate receiving the data
+            setTimeout(() => {
+                sensorData.temperature = 32.5; // High temp to trigger alert
+                sensorData.co2Level = 950;
+                sensorData.lightUsage = 75;
+                sensorData.alerts = ['High Temperature'];
+                
+                updateDisplay();
+                addDataToCharts(parseFloat(sensorData.temperature), sensorData.co2Level);
+            }, 1000);
+        }
+
+        // Initialize everything
+        window.onload = function() {
+            initCharts();
+            updateDisplay();
+            
+            // Start with some sample data points
+            for (let i = 0; i < 5; i++) {
+                addDataToCharts(
+                    22 + Math.random() * 6, 
+                    700 + Math.random() * 200
+                );
+            }
+
+            // Auto-refresh every 30 seconds (in production, you'd fetch real data)
+            setInterval(refreshData, 30000);
+        };
+    </script>
+</body>
+</html>

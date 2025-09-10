@@ -1,0 +1,6 @@
+{
+  "deviceId": "temperature-sensor-01",
+  "temperature": 29.6,
+  "co2Level": 700,
+  "lightUsage": 50
+}

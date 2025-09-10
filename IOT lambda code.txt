@@ -1,0 +1,79 @@
+import json
+import boto3
+import time
+from decimal import Decimal
+
+# Initialize clients
+sns = boto3.client('sns')
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table('SmartBuildingSensorData')
+
+# SNS Topic ARN (replace with your ARN if needed)
+SNS_TOPIC_ARN = "arn:aws:sns:ap-south-1:596814071245:SmartBuildingAlerts"
+
+def lambda_handler(event, context):
+    try:
+        # Parse incoming IoT data
+        device_id = event.get('deviceId', 'unknown')
+        timestamp = int(time.time())
+        
+        # Sensor readings
+        temperature = event.get('temperature', 0)
+        co2_level = event.get('co2Level', 0)
+        light_usage = event.get('lightUsage', 0)
+        
+        # Store in DynamoDB
+        table.put_item(
+            Item={
+                'deviceId': device_id,
+                'timestamp': timestamp,
+                'temperature': Decimal(str(temperature)),
+                'co2Level': Decimal(str(co2_level)),
+                'lightUsage': Decimal(str(light_usage)),
+                'status': 'active'
+            }
+        )
+        
+        # Check for alerts
+        alerts = []
+        if temperature > 30:
+            alerts.append("High temperature detected!")
+        if co2_level > 1000:
+            alerts.append("High CO2 levels!")
+        if light_usage > 80:
+            alerts.append("High energy usage!")
+        
+        # Send email if alerts exist
+        if alerts:
+            message = f"""Smart Building Alert!
+            
+Device: {device_id}
+Temperature: {temperature}°C
+CO2 Level: {co2_level} ppm
+Light Usage: {light_usage}%
+
+Alerts: {', '.join(alerts)}
+Time: {time.ctime(timestamp)}"""
+            
+            sns.publish(
+                TopicArn=SNS_TOPIC_ARN,
+                Message=message,
+                Subject="🚨 Smart Building Alert System"
+            )
+        
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': 'Data processed successfully',
+                'deviceId': device_id,
+                'alerts': alerts
+            })
+        }
+        
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': str(e)
+            })
+        }
